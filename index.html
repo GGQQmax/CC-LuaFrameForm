@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CC-LuaFrameForm — ComputerCraft GUI Builder</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ide-shell">
+    <!-- Top Menu Bar (NetBeans style) -->
+    <header class="ide-menubar">
+      <div class="ide-brand">
+        <span class="brand-cube" title="CC-LuaFrameForm">▣</span>
+        <span class="brand-name">CC-LuaFrameForm</span>
+        <span class="brand-badge">CC: Tweaked</span>
+      </div>
+      <nav class="menu-items">
+        <button class="menu-btn" id="btnNewBlank" title="Start a blank form">New Form</button>
+        <button class="menu-btn" id="btnLoadDemo" title="Load sample Reactor Control form">Sample Form</button>
+        <button class="menu-btn" id="btnImportJson" title="Import saved JSON layout">Import JSON</button>
+        <button class="menu-btn" id="btnExportJson" title="Save layout as JSON">Export JSON</button>
+      </nav>
+      <div class="menu-right">
+        <button class="action-btn secondary" id="btnCopyLua" title="Copy generated Lua script to clipboard">Copy Lua</button>
+        <button class="action-btn primary" id="btnDownloadLua" title="Download runnable .lua file">Download .lua</button>
+      </div>
+      <input type="file" id="fileImportInput" accept=".json,application/json" hidden />
+    </header>
+
+    <!-- Main IDE Toolbar -->
+    <div class="ide-toolbar">
+      <div class="toolbar-group">
+        <label class="toolbar-label" for="presetSelect">Display:</label>
+        <select id="presetSelect" class="ide-select" title="ComputerCraft display preset"></select>
+        <span class="size-badge" id="sizeBadge">51 × 19</span>
+      </div>
+
+      <div class="toolbar-sep"></div>
+
+      <div class="toolbar-group">
+        <button class="tb-btn" id="btnUndo" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="tb-btn" id="btnRedo" title="Redo (Ctrl+Y)">↷ Redo</button>
+      </div>
+
+      <div class="toolbar-sep"></div>
+
+      <div class="toolbar-group">
+        <button class="tb-btn" id="btnDuplicate" title="Duplicate selected (Ctrl+D)">⧉ Duplicate</button>
+        <button class="tb-btn" id="btnBringFront" title="Bring to front">⬆ Front</button>
+        <button class="tb-btn" id="btnSendBack" title="Send to back">⬇ Back</button>
+        <button class="tb-btn danger" id="btnDelete" title="Delete selected (Del)">✕ Delete</button>
+      </div>
+
+      <div class="toolbar-sep"></div>
+
+      <div class="toolbar-group">
+        <label class="tb-toggle" title="Show character cell grid">
+          <input type="checkbox" id="chkShowGrid" checked />
+          <span>Grid</span>
+        </label>
+        <label class="tb-toggle" title="Show NetBeans alignment snap guides">
+          <input type="checkbox" id="chkSnapGuides" checked />
+          <span>Snap Guides</span>
+        </label>
+        <label class="toolbar-label" for="zoomRange">Zoom:</label>
+        <input type="range" id="zoomRange" min="10" max="24" value="14" step="1" title="Cell pixel size" />
+        <span class="zoom-label" id="zoomLabel">14px</span>
+      </div>
+    </div>
+
+    <!-- Main 3-Column NetBeans Workspace -->
+    <div class="ide-workspace">
+      <!-- LEFT DOCK: Navigator (Component Inspector Tree) -->
+      <aside class="dock dock-left">
+        <div class="panel-block full-height">
+          <div class="panel-header">
+            <span class="panel-tab active">Navigator</span>
+            <span class="panel-meta" id="componentCount">0 items</span>
+          </div>
+          <div class="panel-subbar">
+            <span class="subbar-title">Form Hierarchy</span>
+            <button class="mini-btn" id="btnSelectForm" title="Select root Form properties">Form</button>
+          </div>
+          <div class="navigator-tree" id="navigatorTree"></div>
+        </div>
+      </aside>
+
+      <!-- CENTER DOCK: Editor (Design | Source | Preview) -->
+      <main class="dock dock-center">
+        <div class="editor-header">
+          <div class="editor-file-tab">
+            <span class="file-icon">◈</span>
+            <span id="editorFileName">MainForm.lua</span>
+          </div>
+          <div class="editor-mode-tabs">
+            <button class="mode-tab active" data-mode="design">Design</button>
+            <button class="mode-tab" data-mode="source">Source (Lua)</button>
+            <button class="mode-tab" data-mode="preview">▶ Preview</button>
+          </div>
+        </div>
+
+        <!-- DESIGN VIEW -->
+        <section class="editor-pane active" id="paneDesign">
+          <div class="canvas-viewport" id="canvasViewport">
+            <div class="canvas-frame-wrapper" id="canvasFrameWrapper">
+              <!-- Column & Row Rulers (1-based CC coords) -->
+              <div class="ruler-corner" title="1-based CC coordinates (x, y)">1,1</div>
+              <div class="ruler-top" id="rulerTop"></div>
+              <div class="ruler-left" id="rulerLeft"></div>
+
+              <!-- ComputerCraft Screen Stage -->
+              <div class="cc-stage" id="ccStage" tabindex="0">
+                <div class="cc-grid-overlay" id="ccGridOverlay"></div>
+                <div class="cc-widgets-layer" id="ccWidgetsLayer"></div>
+                <div class="cc-guides-layer" id="ccGuidesLayer"></div>
+                <div class="cc-coord-hud hidden" id="ccCoordHud">1, 1 [10×3]</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SOURCE VIEW (Live Generated Lua) -->
+        <section class="editor-pane" id="paneSource">
+          <div class="source-toolbar">
+            <span class="source-info" id="sourceStats">0 lines · Lua 5.1 / CC: Tweaked</span>
+            <div class="source-actions">
+              <button class="tb-btn" id="btnCopyLuaSource">Copy Code</button>
+              <button class="tb-btn" id="btnDownloadLuaSource">Save .lua</button>
+            </div>
+          </div>
+          <div class="source-container">
+            <div class="source-gutter" id="sourceGutter"></div>
+            <pre class="source-code" id="sourceCode"></pre>
+          </div>
+        </section>
+
+        <!-- PREVIEW VIEW (Interactive CC Simulator) -->
+        <section class="editor-pane" id="panePreview">
+          <div class="preview-toolbar">
+            <span class="preview-hint">Interactive ComputerCraft Simulator — Click buttons, toggles, checkboxes, sliders, lists, or type in text fields.</span>
+            <button class="tb-btn" id="btnResetPreview">↺ Reset State</button>
+          </div>
+          <div class="preview-body">
+            <div class="preview-screen-bezel">
+              <div class="bezel-header">
+                <span class="bezel-dot red"></span>
+                <span class="bezel-dot yellow"></span>
+                <span class="bezel-dot green"></span>
+                <span class="bezel-title" id="previewBezelTitle">Advanced Computer — craftOS 1.8</span>
+              </div>
+              <div class="cc-preview-stage" id="ccPreviewStage" tabindex="0"></div>
+            </div>
+            <div class="preview-console">
+              <div class="console-header">
+                <span>Event Output (Preview Log)</span>
+                <button class="mini-btn" id="btnClearLog">Clear</button>
+              </div>
+              <div class="console-log" id="previewLog"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- RIGHT DOCK: Palette (top) + Properties / Events Inspector (bottom) -->
+      <aside class="dock dock-right">
+        <!-- NetBeans Palette -->
+        <div class="panel-block palette-block">
+          <div class="panel-header">
+            <span class="panel-tab active">Palette</span>
+            <span class="panel-meta">Drag or click</span>
+          </div>
+          <div class="palette-body" id="paletteContainer"></div>
+        </div>
+
+        <!-- NetBeans Properties & Events Inspector -->
+        <div class="panel-block inspector-block">
+          <div class="panel-header">
+            <button class="panel-tab active" data-inspector="properties">Properties</button>
+            <button class="panel-tab" data-inspector="events">Events</button>
+            <span class="panel-meta" id="inspectorTargetLabel">Form</span>
+          </div>
+          <div class="inspector-body" id="inspectorBody"></div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom Status Bar -->
+    <footer class="ide-statusbar">
+      <div class="status-left">
+        <span id="statusMessage">Ready — Drag components from the Palette onto the CC screen.</span>
+      </div>
+      <div class="status-right">
+        <span id="statusSelection">Selected: Form</span>
+        <span class="status-sep">|</span>
+        <span id="statusCursor">Cursor: —</span>
+        <span class="status-sep">|</span>
+        <span id="statusTarget">Target: term (51×19)</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="cc-palette.js"></script>
+  <script src="lua-generator.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
