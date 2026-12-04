@@ -5,6 +5,4 @@ Then the AI just.. create the thing.
 
 My fun now gone.
 
-Use this code what ever you want, I don't care..
-
 <img width="1377" height="876" alt="圖片" src="https://github.com/user-attachments/assets/0d65d6ba-8932-4bd3-8464-724f15163450" />
