@@ -19,7 +19,13 @@
       textScale: 1,
       width: 51,
       height: 19,
-      bgColor: 'black'
+      bgColor: 'black',
+      updateEnabled: true,
+      updateInterval: 5,
+      events: {
+        onInit: '',
+        onUpdate: ''
+      }
     },
     widgets: [],
     selectedId: null, // null means Form is selected
@@ -31,7 +37,8 @@
     history: [],
     historyIndex: -1,
     nextId: 1,
-    previewState: null
+    previewState: null,
+    previewTimerId: null
   };
 
   // ---------------- DOM References ----------------
@@ -81,6 +88,8 @@
     sourceCode: document.getElementById('sourceCode'),
 
     previewBezelTitle: document.getElementById('previewBezelTitle'),
+    previewTimerBadge: document.getElementById('previewTimerBadge'),
+    btnTriggerTick: document.getElementById('btnTriggerTick'),
     ccPreviewStage: document.getElementById('ccPreviewStage'),
     previewLog: document.getElementById('previewLog'),
     btnResetPreview: document.getElementById('btnResetPreview'),
@@ -233,7 +242,17 @@
       if (!raw) return false;
       const parsed = JSON.parse(raw);
       if (!parsed || !parsed.form || !Array.isArray(parsed.widgets)) return false;
-      state.form = { ...state.form, ...parsed.form };
+      state.form = {
+        ...state.form,
+        ...parsed.form,
+        updateEnabled: parsed.form.updateEnabled ?? false,
+        updateInterval: parsed.form.updateInterval ?? 5,
+        events: {
+          onInit: '',
+          onUpdate: '',
+          ...(parsed.form.events || {})
+        }
+      };
       state.widgets = parsed.widgets;
       state.nextId = parsed.nextId || (state.widgets.length + 1);
       state.selectedId = null;
@@ -254,7 +273,13 @@
       textScale: 1,
       width: 51,
       height: 19,
-      bgColor: 'black'
+      bgColor: 'black',
+      updateEnabled: true,
+      updateInterval: 5,
+      events: {
+        onInit: '-- Runs once on startup\n-- reactor = peripheral.find("BigReactors-Reactor")',
+        onUpdate: '-- Runs every 5s; screen redraws automatically after\nlocal pct = math.random(60, 100)\nform.byName.prgEnergy.value = pct\nform.byName.lblEnergy.text = "Energy Storage: " .. pct .. "%"'
+      }
     };
     state.nextId = 1;
     state.widgets = [];
@@ -361,7 +386,13 @@
       textScale: 1,
       width: 51,
       height: 19,
-      bgColor: 'black'
+      bgColor: 'black',
+      updateEnabled: false,
+      updateInterval: 5,
+      events: {
+        onInit: '',
+        onUpdate: ''
+      }
     };
     state.widgets = [];
     state.nextId = 1;
@@ -923,10 +954,13 @@
     // Root Form item
     const formRow = document.createElement('div');
     formRow.className = 'nav-item' + (state.selectedId === null ? ' selected' : '');
+    const timerTag = state.form.updateEnabled
+      ? `<span class="timer-pill" title="Periodic onUpdate every ${state.form.updateInterval}s">⏱ ${state.form.updateInterval}s</span>`
+      : `<span class="nav-type">[Form]</span>`;
     formRow.innerHTML = `
       <span class="nav-icon">▣</span>
       <span class="nav-name">${state.form.name}</span>
-      <span class="nav-type">[Form]</span>
+      ${timerTag}
     `;
     formRow.addEventListener('click', () => {
       state.selectedId = null;
@@ -1186,6 +1220,35 @@
         if (commit) pushHistory();
       }, { type: 'number', min: 5, max: 81, mono: true }));
 
+      dom.inspectorBody.appendChild(createSectionTitle('Periodic Display Update (Timer)'));
+      dom.inspectorBody.appendChild(createCheckboxRow('Auto-Update', state.form.updateEnabled, v => {
+        state.form.updateEnabled = v;
+        pushHistory();
+        renderAll();
+      }));
+
+      dom.inspectorBody.appendChild(createTextRow('Interval (sec)', state.form.updateInterval, (val, commit) => {
+        const n = Math.max(0.05, Number(val) || 5);
+        state.form.updateInterval = n;
+        renderNavigator();
+        renderSourceViewIfActive();
+        if (commit) pushHistory();
+      }, { type: 'number', min: 0.05, max: 3600, step: 0.5, mono: true }));
+
+      const editTimerRow = document.createElement('div');
+      editTimerRow.className = 'prop-row stacked';
+      const editTimerBtn = document.createElement('button');
+      editTimerBtn.type = 'button';
+      editTimerBtn.className = 'tb-btn';
+      editTimerBtn.textContent = '⏱ Edit onUpdate() / onInit() Lua →';
+      editTimerBtn.addEventListener('click', () => {
+        state.inspectorTab = 'events';
+        dom.inspectorTabs.forEach(t => t.classList.toggle('active', t.dataset.inspector === 'events'));
+        renderInspector();
+      });
+      editTimerRow.appendChild(editTimerBtn);
+      dom.inspectorBody.appendChild(editTimerRow);
+
       dom.inspectorBody.appendChild(createSectionTitle('Screen Appearance'));
       dom.inspectorBody.appendChild(createColorSwatchField('Background Color', state.form.bgColor, c => {
         state.form.bgColor = c;
@@ -1338,7 +1401,111 @@
 
   function renderEventsInspector(w) {
     if (!w) {
-      dom.inspectorBody.innerHTML = `<div class="event-empty">Select a control (Button, Toggle, CheckBox, Slider, TextField, ListBox, or Frame) to edit its Lua event callbacks.</div>`;
+      if (!state.form.events) state.form.events = { onInit: '', onUpdate: '' };
+      const formName = sanitizeLuaIdentifier(state.form.name || 'MainForm', 'MainForm');
+
+      // 1. Periodic Timer Update Event Card
+      const updateCard = document.createElement('div');
+      updateCard.className = 'event-card';
+      updateCard.innerHTML = `
+        <div class="event-header">
+          <div class="event-sig">function ${formName}_onUpdate(form, tick)</div>
+          <span class="event-hint" title="Type or press Ctrl+Space for ComputerCraft Lua autocomplete">Ctrl+Space</span>
+        </div>
+        <div class="event-subdesc">Runs automatically on an <code>os.startTimer</code> interval and redraws the display after updating components.</div>
+        <div class="event-timer-bar">
+          <label class="event-timer-toggle">
+            <input type="checkbox" id="chkFormAutoUpdate" ${state.form.updateEnabled ? 'checked' : ''} />
+            <span>Enable Timer</span>
+          </label>
+          <label class="event-timer-interval">
+            <span>Every</span>
+            <input type="number" id="numFormUpdateInterval" class="prop-input mono" min="0.05" max="3600" step="0.5" value="${state.form.updateInterval}" />
+            <span>sec</span>
+          </label>
+        </div>
+      `;
+
+      const chkEnable = updateCard.querySelector('#chkFormAutoUpdate');
+      const numInterval = updateCard.querySelector('#numFormUpdateInterval');
+      chkEnable.addEventListener('change', () => {
+        state.form.updateEnabled = chkEnable.checked;
+        pushHistory();
+        renderNavigator();
+        renderSourceViewIfActive();
+        if (state.mode === 'preview') initPreviewState();
+      });
+      numInterval.addEventListener('input', () => {
+        const n = Math.max(0.05, Number(numInterval.value) || 5);
+        state.form.updateInterval = n;
+        renderNavigator();
+        renderSourceViewIfActive();
+      });
+      numInterval.addEventListener('change', () => {
+        state.form.updateInterval = Math.max(0.05, Number(numInterval.value) || 5);
+        numInterval.value = state.form.updateInterval;
+        pushHistory();
+        renderNavigator();
+        renderSourceViewIfActive();
+        if (state.mode === 'preview') initPreviewState();
+      });
+
+      const taUpdate = document.createElement('textarea');
+      taUpdate.className = 'prop-textarea mono event-code-editor';
+      taUpdate.spellcheck = false;
+      taUpdate.autocomplete = 'off';
+      taUpdate.placeholder = `-- Runs every ${state.form.updateInterval}s (screen redraws after)\n-- Try: form.byName. or peripheral.find(...)`;
+      taUpdate.value = state.form.events.onUpdate || '';
+      taUpdate.addEventListener('input', () => {
+        state.form.events.onUpdate = taUpdate.value;
+        renderSourceViewIfActive();
+      });
+      taUpdate.addEventListener('change', () => pushHistory());
+
+      if (typeof LuaAutocomplete !== 'undefined') {
+        LuaAutocomplete.attach(taUpdate, () => ({
+          form: state.form,
+          widgets: state.widgets,
+          widget: null,
+          eventName: 'onUpdate'
+        }));
+      }
+      updateCard.appendChild(taUpdate);
+      dom.inspectorBody.appendChild(updateCard);
+
+      // 2. Startup onInit Event Card
+      const initCard = document.createElement('div');
+      initCard.className = 'event-card';
+      initCard.innerHTML = `
+        <div class="event-header">
+          <div class="event-sig">function ${formName}_onInit(form)</div>
+          <span class="event-hint" title="Type or press Ctrl+Space for ComputerCraft Lua autocomplete">Ctrl+Space</span>
+        </div>
+        <div class="event-subdesc">Optional startup hook run once after <code>initComponents()</code> (e.g., wrap peripherals).</div>
+      `;
+
+      const taInit = document.createElement('textarea');
+      taInit.className = 'prop-textarea mono event-code-editor';
+      taInit.spellcheck = false;
+      taInit.autocomplete = 'off';
+      taInit.placeholder = `-- Runs once when the program starts\n-- e.g. reactor = peripheral.find("BigReactors-Reactor")`;
+      taInit.value = state.form.events.onInit || '';
+      taInit.addEventListener('input', () => {
+        state.form.events.onInit = taInit.value;
+        renderSourceViewIfActive();
+      });
+      taInit.addEventListener('change', () => pushHistory());
+
+      if (typeof LuaAutocomplete !== 'undefined') {
+        LuaAutocomplete.attach(taInit, () => ({
+          form: state.form,
+          widgets: state.widgets,
+          widget: null,
+          eventName: 'onInit'
+        }));
+      }
+      initCard.appendChild(taInit);
+      dom.inspectorBody.appendChild(initCard);
       return;
     }
     const def = WIDGET_DEFS[w.type];
@@ -1414,17 +1581,55 @@
     dom.previewLog.scrollTop = dom.previewLog.scrollHeight;
   }
 
+  function stopPreviewTimer() {
+    if (state.previewTimerId !== null) {
+      clearInterval(state.previewTimerId);
+      state.previewTimerId = null;
+    }
+  }
+
+  function firePreviewTick() {
+    if (!state.previewState) return;
+    state.previewState.tickCount = (state.previewState.tickCount || 0) + 1;
+    const tick = state.previewState.tickCount;
+    const formName = sanitizeLuaIdentifier(state.form.name || 'MainForm', 'MainForm');
+    const body = (state.form.events && state.form.events.onUpdate) ? state.form.events.onUpdate.trim() : '';
+    const firstCodeLine = body
+      .split('\n')
+      .map(l => l.trim())
+      .find(l => l && !l.startsWith('--'));
+    const summary = firstCodeLine ? ` → ${firstCodeLine}` : ' (screen redrawn)';
+    appendPreviewLog(`[Timer] ${formName}_onUpdate(form, tick=${tick})${summary}`);
+    renderPreviewCanvas();
+  }
+
   function initPreviewState() {
+    stopPreviewTimer();
     state.previewState = {
       widgets: deepClone(state.widgets).sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0)),
-      focusedId: null
+      focusedId: null,
+      tickCount: 0
     };
     dom.previewLog.innerHTML = '';
     const deviceTitle = state.form.target === 'monitor'
       ? `Advanced Monitor (${state.form.monitorSide}, scale ${state.form.textScale}) — ${state.form.width}×${state.form.height}`
       : `Advanced Computer — CraftOS 1.8 (${state.form.width}×${state.form.height})`;
     dom.previewBezelTitle.textContent = deviceTitle;
+
+    const timerOn = Boolean(state.form.updateEnabled);
+    const intervalSec = Math.max(0.05, Number(state.form.updateInterval) || 5);
+    dom.previewTimerBadge.classList.toggle('hidden', !timerOn);
+    dom.btnTriggerTick.classList.toggle('hidden', !timerOn);
+    dom.previewTimerBadge.textContent = `⏱ Auto-Update: ${intervalSec}s`;
+
     appendPreviewLog(`Started preview of ${state.form.name} (${state.widgets.length} components).`);
+    if (state.form.events && state.form.events.onInit && state.form.events.onInit.trim()) {
+      appendPreviewLog(`[Init] ${sanitizeLuaIdentifier(state.form.name)}_onInit(form) executed.`);
+    }
+    if (timerOn) {
+      appendPreviewLog(`[Timer] Scheduled onUpdate every ${intervalSec}s (os.startTimer).`);
+      state.previewTimerId = setInterval(firePreviewTick, Math.max(100, intervalSec * 1000));
+    }
     renderPreviewCanvas();
   }
 
@@ -1650,7 +1855,17 @@
         if (!parsed.form || !Array.isArray(parsed.widgets)) {
           throw new Error('Invalid CC-LuaFrameForm file');
         }
-        state.form = { ...state.form, ...parsed.form };
+        state.form = {
+        ...state.form,
+        ...parsed.form,
+        updateEnabled: parsed.form.updateEnabled ?? false,
+        updateInterval: parsed.form.updateInterval ?? 5,
+        events: {
+          onInit: '',
+          onUpdate: '',
+          ...(parsed.form.events || {})
+        }
+      };
         state.widgets = parsed.widgets;
         state.nextId = state.widgets.length + 10;
         state.selectedId = null;
@@ -1666,6 +1881,7 @@
 
   // ---------------- Mode & Inspector Switching ----------------
   function switchMode(mode) {
+    if (mode !== 'preview') stopPreviewTimer();
     state.mode = mode;
     dom.modeTabs.forEach(t => t.classList.toggle('active', t.dataset.mode === mode));
     dom.paneDesign.classList.toggle('active', mode === 'design');
@@ -1831,6 +2047,7 @@
     // Preview interactions
     dom.ccPreviewStage.addEventListener('mousedown', handlePreviewClick);
     dom.ccPreviewStage.addEventListener('keydown', handlePreviewKeyDown);
+    dom.btnTriggerTick.addEventListener('click', firePreviewTick);
     dom.btnResetPreview.addEventListener('click', initPreviewState);
     dom.btnClearLog.addEventListener('click', () => { dom.previewLog.innerHTML = ''; });
 

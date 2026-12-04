@@ -1215,7 +1215,71 @@ html, body {
   align-items: center;
   justify-content: space-between;
   padding: 0 12px;
+  gap: 8px;
   flex-shrink: 0;
+}
+
+.preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.timer-pill {
+  font-family: var(--cc-font);
+  font-size: 10px;
+  color: #9ce087;
+  background: #243c23;
+  border: 1px solid #3f6d3b;
+  padding: 1px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.timer-pill.hidden,
+.tb-btn.hidden {
+  display: none;
+}
+
+.event-timer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+}
+
+.event-timer-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text-main);
+  cursor: pointer;
+}
+
+.event-timer-interval {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.event-timer-interval input {
+  width: 62px;
+}
+
+.event-subdesc {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+  line-height: 1.4;
 }
 
 .preview-hint {

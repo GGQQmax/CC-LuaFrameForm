@@ -284,10 +284,11 @@ function getLuaCompletions(textBeforeCaret, context) {
         candidates = getColorCompletions();
       } else if (root === 'self') {
         candidates = getWidgetMemberCompletions(currentWidget);
-      } else if (root === formName) {
+      } else if (root === formName || root === 'form') {
         candidates = [
           { label: 'byName', insert: 'byName.', kind: 'prop', detail: 'Lookup any component by name', retrigger: true },
           { label: 'running', insert: 'running', kind: 'prop', detail: 'boolean — Set false to exit app' },
+          { label: 'updateInterval', insert: 'updateInterval', kind: 'prop', detail: `number — Update interval (${context.form.updateInterval ?? 5}s)` },
           { label: 'focused', insert: 'focused', kind: 'prop', detail: 'component | nil — Focused TextField' },
           { label: 'bgColor', insert: 'bgColor', kind: 'prop', detail: 'colors.* — Screen background' },
           { label: 'width', insert: 'width', kind: 'prop', detail: `number — ${context.form.width} cols` },
@@ -297,7 +298,7 @@ function getLuaCompletions(textBeforeCaret, context) {
       } else if (LUA_CC_API_MEMBERS[root]) {
         candidates = LUA_CC_API_MEMBERS[root];
       }
-    } else if (parts.length === 2 && parts[0] === formName && parts[1] === 'byName') {
+    } else if (parts.length === 2 && (parts[0] === formName || parts[0] === 'form') && parts[1] === 'byName') {
       candidates = widgets.map(w => {
         const wName = sanitizeLuaIdentifier(w.name);
         const def = WIDGET_DEFS[w.type];
@@ -309,7 +310,7 @@ function getLuaCompletions(textBeforeCaret, context) {
           retrigger: true
         };
       });
-    } else if (parts.length === 3 && parts[0] === formName && parts[1] === 'byName') {
+    } else if (parts.length === 3 && (parts[0] === formName || parts[0] === 'form') && parts[1] === 'byName') {
       const targetWidget = widgets.find(w => sanitizeLuaIdentifier(w.name) === parts[2]);
       if (targetWidget) {
         candidates = getWidgetMemberCompletions(targetWidget);
@@ -331,11 +332,17 @@ function getLuaCompletions(textBeforeCaret, context) {
   const partial = wordMatch ? wordMatch[1] : '';
   const replaceStart = textBeforeCaret.length - partial.length;
 
-  const locals = [
-    { label: 'self', insert: 'self.', kind: 'var', detail: `${currentWidget ? currentWidget.name : 'widget'} (this component)`, retrigger: true },
-    { label: formName, insert: formName + '.', kind: 'var', detail: 'Current form state & components', retrigger: true }
-  ];
+  const locals = [];
+  if (currentWidget) {
+    locals.push({ label: 'self', insert: 'self.', kind: 'var', detail: `${currentWidget.name} (this component)`, retrigger: true });
+  } else {
+    locals.push({ label: 'form', insert: 'form.', kind: 'var', detail: `${formName} (form state & byName)`, retrigger: true });
+  }
+  locals.push({ label: formName, insert: formName + '.', kind: 'var', detail: 'Current form state & components', retrigger: true });
 
+  if (eventName === 'onUpdate') {
+    locals.push({ label: 'tick', insert: 'tick', kind: 'var', detail: 'number — Update tick counter (1, 2, ...)' });
+  }
   if (eventName === 'onChange') {
     locals.push({ label: 'value', insert: 'value', kind: 'var', detail: 'New component value' });
     if (currentWidget && currentWidget.type === 'listbox') {

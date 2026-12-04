@@ -138,8 +138,12 @@
         <!-- PREVIEW VIEW (Interactive CC Simulator) -->
         <section class="editor-pane" id="panePreview">
           <div class="preview-toolbar">
-            <span class="preview-hint">Interactive ComputerCraft Simulator — Click buttons, toggles, checkboxes, sliders, lists, or type in text fields.</span>
-            <button class="tb-btn" id="btnResetPreview">↺ Reset State</button>
+            <span class="preview-hint">Interactive ComputerCraft Simulator — Click controls or type in text fields.</span>
+            <div class="preview-actions">
+              <span class="timer-pill hidden" id="previewTimerBadge">⏱ 5s</span>
+              <button class="tb-btn hidden" id="btnTriggerTick" title="Fire onUpdate() tick immediately">⏱ Run Tick Now</button>
+              <button class="tb-btn" id="btnResetPreview">↺ Reset State</button>
+            </div>
           </div>
           <div class="preview-body">
             <div class="preview-screen-bezel">
