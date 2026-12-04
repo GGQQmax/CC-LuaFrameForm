@@ -1353,11 +1353,18 @@
       const sig = ev === 'onChange'
         ? (w.type === 'listbox' ? `(self, value, index)` : `(self, value)`)
         : `(self)`;
-      card.innerHTML = `<div class="event-sig">function ${varName}_${ev}${sig}</div>`;
+      card.innerHTML = `
+        <div class="event-header">
+          <div class="event-sig">function ${varName}_${ev}${sig}</div>
+          <span class="event-hint" title="Type or press Ctrl+Space for ComputerCraft Lua autocomplete">Ctrl+Space</span>
+        </div>
+      `;
 
       const ta = document.createElement('textarea');
-      ta.className = 'prop-textarea mono';
-      ta.placeholder = `-- Enter Lua code for ${ev}\n-- e.g. redstone.setOutput("back", true)`;
+      ta.className = 'prop-textarea mono event-code-editor';
+      ta.spellcheck = false;
+      ta.autocomplete = 'off';
+      ta.placeholder = `-- Type Lua or press Ctrl+Space\n-- Try: self., colors., redstone., or ${sanitizeLuaIdentifier(state.form.name, 'MainForm')}.byName.`;
       ta.value = (w.events && w.events[ev]) || '';
       ta.addEventListener('input', () => {
         if (!w.events) w.events = {};
@@ -1365,6 +1372,15 @@
         renderSourceViewIfActive();
       });
       ta.addEventListener('change', () => pushHistory());
+
+      if (typeof LuaAutocomplete !== 'undefined') {
+        LuaAutocomplete.attach(ta, () => ({
+          form: state.form,
+          widgets: state.widgets,
+          widget: w,
+          eventName: ev
+        }));
+      }
 
       card.appendChild(ta);
       dom.inspectorBody.appendChild(card);

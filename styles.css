@@ -1004,17 +1004,142 @@ html, body {
   border-bottom: 1px solid var(--border-color);
 }
 
+.event-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
 .event-sig {
   font-family: var(--cc-font);
   font-size: 11px;
   color: #8cc4ff;
-  margin-bottom: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-hint {
+  font-family: var(--cc-font);
+  font-size: 9.5px;
+  color: var(--text-muted);
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  padding: 1px 5px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.event-code-editor {
+  min-height: 92px;
+  line-height: 1.5;
+  tab-size: 2;
 }
 
 .event-empty {
   padding: 16px 12px;
   color: var(--text-muted);
   line-height: 1.5;
+}
+
+/* Lua Event IDE Autocomplete Popup */
+.lua-ac-popup {
+  position: fixed;
+  z-index: 3000;
+  width: 290px;
+  background: #23252a;
+  border: 1px solid #4e5460;
+  border-radius: 5px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  font-family: var(--ui-font);
+}
+
+.lua-ac-popup.hidden {
+  display: none;
+}
+
+.lua-ac-list {
+  max-height: 196px;
+  overflow-y: auto;
+  padding: 3px 0;
+}
+
+.lua-ac-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 8px;
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.lua-ac-item.active {
+  background: var(--bg-selected);
+  color: #ffffff;
+}
+
+.lua-ac-kind {
+  font-family: var(--cc-font);
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 4px;
+  border-radius: 3px;
+  min-width: 28px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.lua-ac-kind.kind-fn   { background: #263e5c; color: #79b8ff; }
+.lua-ac-kind.kind-api  { background: #2d4232; color: #85e89d; }
+.lua-ac-kind.kind-prop { background: #3f3154; color: #d2a8ff; }
+.lua-ac-kind.kind-var  { background: #4a3b22; color: #ffcb6b; }
+.lua-ac-kind.kind-cmp  { background: #1f444a; color: #56d4dd; }
+.lua-ac-kind.kind-kw   { background: #4a2d2d; color: #f9826c; }
+
+.lua-ac-swatch {
+  width: 14px;
+  height: 14px;
+  margin: 0 7px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  flex-shrink: 0;
+}
+
+.lua-ac-label {
+  font-family: var(--cc-font);
+  font-size: 11px;
+  font-weight: 600;
+  color: #f0f2f5;
+  flex-shrink: 0;
+}
+
+.lua-ac-detail {
+  font-size: 10px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-left: auto;
+  padding-left: 6px;
+}
+
+.lua-ac-item.active .lua-ac-detail {
+  color: #c7d9f8;
+}
+
+.lua-ac-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 3px 8px;
+  background: #1b1d21;
+  border-top: 1px solid var(--border-color);
+  font-size: 9.5px;
+  color: var(--text-dim);
 }
 
 /* ---------- Source View ---------- */
